@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# mock curl: healthy unless the serving release contains a BROKEN marker
+if [[ -f "$(cat "$MOCK_STATE/serving")/BROKEN" ]]; then printf '502'; else printf '200'; fi

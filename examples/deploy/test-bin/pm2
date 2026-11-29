@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# mock pm2: records calls; "reload/start" marks which release is serving
+echo "pm2 $*" >> "$MOCK_LOG"
+case "$1" in
+  describe) [[ -f "$MOCK_STATE/started" ]] ;;
+  start|reload) touch "$MOCK_STATE/started"; readlink -f "$APP_BASE/current" > "$MOCK_STATE/serving" ;;
+  *) true ;;
+esac
