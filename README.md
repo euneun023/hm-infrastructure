@@ -88,7 +88,7 @@ bash examples/deploy/test.sh                                                 # 6
 | [인프라 구성 상세](docs/architecture.md) | 단일 VM 구성, 요청 흐름, 한계 |
 | [운영 및 배포 자동화 과정](docs/operations.md) | 현재 배포 흐름과 문제점, 개선안, 모니터링, 점검 모드, 개인정보 보존 |
 | [장애 원인 분석 및 해결 사례](docs/troubleshooting.md) | 5건, 근거 수준 표시 |
-| [보안 설계](docs/security.md) | 적용한 통제와 개선 과제 |
+| [보안 설계](docs/security.md) | 영역별 보안 통제와 정기 점검 방식(점검 결과는 비공개) |
 | [테스트 및 검증 결과](docs/validation.md) | 운영 코드 회귀 테스트, 예제 테스트, 미확인 항목 |
 
 ## 저작권 및 이용 안내
