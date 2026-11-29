@@ -1,0 +1,74 @@
+# Tests and syntax checks only. No deployment, no server access, no secrets.
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  examples:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+
+      - name: Tool versions
+        run: |
+          node --version
+          python3 --version
+          awk --version | head -1
+          ss -V
+
+      - name: Node examples (resilient-http, ai-cache)
+        run: node --test examples/resilient-http/*.test.js examples/ai-cache/*.test.js
+
+      - name: Deploy script mock test
+        run: bash examples/deploy/test.sh
+
+      - name: Bash syntax
+        run: bash -n examples/deploy/deploy.sh examples/linux-ops/health-check.sh examples/linux-ops/service-port-check.sh
+
+      - name: Linux ops unit tests
+        run: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s examples/linux-ops/tests -v
+
+      - name: Resource check on the runner (thresholds raised so only collection errors fail)
+        run: |
+          WARN_MEMORY_PCT=100 CRIT_MEMORY_PCT=100 WARN_DISK_PCT=100 CRIT_DISK_PCT=100 \
+          WARN_LOAD_PER_CORE=100 CRIT_LOAD_PER_CORE=100 \
+          bash examples/linux-ops/health-check.sh
+
+      - name: Port check - listening (expect 0) then stopped (expect 1)
+        run: |
+          set -u +e   # collect exit codes instead of stopping at the expected failure
+          python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 &
+          pid=$!
+          for _ in $(seq 1 20); do curl -fsS -o /dev/null http://127.0.0.1:8765/ && break; sleep 0.5; done
+          bash examples/linux-ops/service-port-check.sh --process python3 --port 8765; up=$?
+          kill "$pid"; wait "$pid" 2>/dev/null || true
+          bash examples/linux-ops/service-port-check.sh --port 8765; down=$?
+          echo "exit codes: listening=$up stopped=$down"
+          test "$up" -eq 0 && test "$down" -eq 1
+
+      - name: Log analyzer - plain and gzip sample (8 requests, 0 unparsed each)
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+          gzip -c examples/linux-ops/samples/access.sample.log > "$tmp/access.log.1.gz"
+          for log in examples/linux-ops/samples/access.sample.log "$tmp/access.log.1.gz"; do
+            out="$(python3 examples/linux-ops/nginx-log-report.py --log "$log" --stdout-only)"
+            printf '%s\n' "$out"
+            grep -qx 'Total requests: 8' <<<"$out"
+            grep -qx 'Unparsed lines: 0' <<<"$out"
+          done

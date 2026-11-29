@@ -3,7 +3,7 @@
 - **런타임**: Node.js 20, Express 5, EJS 서버 렌더링, `mysql2/promise` 커넥션 풀.
 - **배치**: OCI(Oracle Cloud) Compute VM 1대(Ubuntu). Nginx가 TLS를 종료하고 루프백에만 바인딩된 앱으로 프록시.
 - **프로세스**: PM2 단일 앱 프로세스. 재부팅 시 복구는 `pm2 save` + startup에 의존.
-- **데이터**: MySQL — 매물, 회원, 문의, 세션, 로그, AI 분석 캐시 등(상세 스키마는 비공개).
+- **데이터**: MariaDB — 매물, 회원, 문의, 세션, 로그, AI 분석 캐시 등(상세 스키마는 비공개).
 - **외부 연동**: 국토교통부 건축물대장, 주소, 지도/GIS API(공공), 지도 SDK, 봇 검증(Turnstile), LLM API.
 
 ## 요청 흐름 (매물 상세)

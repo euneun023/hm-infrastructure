@@ -1,1 +1,9 @@
 node_modules/
+
+# Linux ops toolkit output and local files
+examples/linux-ops/reports/
+*.log.gz
+__pycache__/
+*.py[cod]
+.env
+.env.*
