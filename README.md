@@ -4,14 +4,14 @@
 > 고객사의 포트폴리오 공개 동의를 받아 작성했습니다. 운영 소스·설정은 고객사 자산이므로 공개하지 않으며, 이 저장소의 코드는 **운영 환경과 분리해 새로 작성한 일반화 예제**입니다(가상 데이터, 테스트 포함).
 
 - **기간**: 2025.11 ~ 현재(운영 중) · **형태**: 외주 프로젝트 · 단독 수행 · 실사용 서비스
-- **담당**: 서버(OCI VM)·Nginx·HTTPS·PM2·MariaDB 운영, 배포 자동화, DB 외부 백업, 장애 대응, 기능 개발
+- **담당**: 서버(OCI VM)·Nginx·HTTPS·PM2·MySQL 운영, 배포 자동화, DB 외부 백업, 장애 대응, 기능 개발
 - **개발 방식**: AI 코딩 도구(Claude Code 등)를 활용해 구현했고, 요구사항 정리·운영 판단·검증·배포는 직접 수행
 
 ## 핵심 역량과 검증된 결과
 
 | 핵심 역량 | 근거 |
 |---|---|
-| 제한된 자원(클라우드 VM 1대)에서 Nginx + PM2 + MariaDB 운영 | [docs/architecture.md](docs/architecture.md) |
+| 제한된 자원(클라우드 VM 1대)에서 Nginx + PM2 + MySQL 운영 | [docs/architecture.md](docs/architecture.md) |
 | **Linux 운영 점검 자동화** — Load Average·메모리·디스크, systemd·프로세스·로컬 포트, Nginx 로그(gzip) 분석, 종료 코드 0/1/2 | [examples/linux-ops](examples/linux-ops) (Bash·Python, 테스트 8/8, CI에서 포트 정상 0 → 장애 1 재현) · [설계와 검증](docs/linux-operations.md) |
 | GitHub Actions → SSH 배포 자동화와 그 한계 분석, 개선안 구현 | [examples/deploy](examples/deploy) (Mock 테스트 6/6) |
 | 외부 공공 API 장애 대응 — IPv4 우선 DNS, 재시도 분류, 백오프 | [examples/resilient-http](examples/resilient-http) (테스트 6/6) |
@@ -45,7 +45,7 @@ flowchart LR
   user[사용자/관리자] -->|HTTPS 443| ngx[Nginx<br/>TLS 종료 · reverse proxy]
   subgraph VM[OCI Compute VM 1대 · Ubuntu]
     ngx -->|loopback| app[Node.js Express 5 + EJS<br/>PM2]
-    app --> db[(MariaDB<br/>매물·회원·문의·세션·로그)]
+    app --> db[(MySQL<br/>매물·회원·문의·세션·로그)]
     mon[monitor 스크립트<br/>health · pm2 · 로그 키워드] -.-> app
     ret[개인정보 보존기간 파기 스크립트] -.-> db
   end
