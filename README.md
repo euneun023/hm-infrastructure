@@ -4,7 +4,7 @@
 > 고객사의 포트폴리오 공개 동의를 받아 작성했습니다. 운영 소스·설정은 고객사 자산이므로 공개하지 않으며, 이 저장소의 코드는 **운영 환경과 분리해 새로 작성한 일반화 예제**입니다(가상 데이터, 테스트 포함).
 
 - **기간**: 2025.11 ~ 현재(운영 중) · **형태**: 외주 프로젝트 · 단독 수행 · 실사용 서비스
-- **담당**: 서버(OCI VM)·Nginx·HTTPS·PM2·MySQL 운영, 배포 자동화, DB 외부 백업, 장애 대응, 기능 개발
+- **담당**: 서버(OCI VM)·Nginx·HTTPS·PM2·MySQL 운영, 배포 자동화, DB 백업, 장애 대응, 기능 개발
 - **개발 방식**: AI 코딩 도구(Claude Code 등)를 활용해 구현했고, 요구사항 정리·운영 판단·검증·배포는 직접 수행
 
 ## 핵심 역량과 검증된 결과
@@ -13,7 +13,8 @@
 |---|---|
 | 제한된 자원(클라우드 VM 1대)에서 Nginx + PM2 + MySQL 운영 | [docs/architecture.md](docs/architecture.md) |
 | **Linux 운영 점검 자동화** — Load Average·메모리·디스크, systemd·프로세스·로컬 포트, Nginx 로그(gzip) 분석, 종료 코드 0/1/2 | [examples/linux-ops](examples/linux-ops) (Bash·Python, 테스트 8/8, CI에서 포트 정상 0 → 장애 1 재현) · [설계와 검증](docs/linux-operations.md) |
-| GitHub Actions → SSH 배포 자동화와 그 한계 분석, 개선안 구현 | [examples/deploy](examples/deploy) (Mock 테스트 6/6) |
+| GitHub Actions → SSH 배포 자동화 — 한계 분석 후 사전 점검·코드 백업·배포 후 검증을 운영에 적용(2026-11-27) | [docs/operations.md](docs/operations.md) · 별도 설계 예제 [examples/deploy](examples/deploy) (Mock 테스트 6/6, 운영 미적용) |
+| DB 백업 — 정기 자동 백업, 임시 DB 복원 비교 | [docs/operations.md](docs/operations.md#db-백업) |
 | 외부 공공 API 장애 대응 — IPv4 우선 DNS, 재시도 분류, 백오프 | [examples/resilient-http](examples/resilient-http) (테스트 6/6) |
 | LLM 기능 비용·지연 통제 — DB 캐시(TTL·주소 변경 시 무효), 실패 시 기본 분석으로 대체 | [examples/ai-cache](examples/ai-cache) (테스트 7/7, 공개본은 입력 지문·동시 요청 합치기를 추가한 일반화 예제) |
 | 개인정보·접근 제어 — 로그인 게이트, 공유 캐시 누출 차단, 보존기간 파기, 점검 모드 전환 검증 | [docs/security.md](docs/security.md) |
@@ -61,7 +62,7 @@ flowchart LR
 | 문제 | 결정 | 트레이드오프 |
 |---|---|---|
 | 작은 트래픽, 제한된 예산 | VM 1대에 웹·앱·DB 동거 | SPOF, 수직 확장만 가능, 백업 책임 직접 |
-| 프로세스 관리·자동 재시작 | PM2 (`ecosystem.config.js`, `--env production`) | 무중단 reload 대신 delete/start를 써 배포 중 짧은 중단 발생(개선안 제시) |
+| 프로세스 관리·자동 재시작 | PM2 (`ecosystem.config.js`, `--env production`) | 단일 프로세스를 restart하므로 배포 중 짧은 중단이 생길 수 있음 |
 | TLS·정적 파일·보안 헤더 | 앱 앞에 Nginx, 앱은 루프백(127.0.0.1)에만 바인딩 | 설정 파일을 서버에서 수동 관리 |
 | 점검 중 운영 작업 | 사이트 전체를 점검 페이지로 전환하되 운영 작업 경로는 외부에 노출하지 않음. 전환 전 자동 검증, 실패 시 전환하지 않고 원복 | 운영자 접근 절차가 번거로움 |
 | 세션 | DB 세션 스토어(메모리 스토어 미사용), 미체크 7일 유휴 만료 / 로그인 유지 30일 고정 | DB 부하 소폭 증가 |
@@ -73,9 +74,11 @@ flowchart LR
 |---|---|
 | 매물 검색(자연어 조건 파서, 지역·금액·유형), 상세, 문의, 회원 | 운영 중 |
 | 관리자 매물 관리(공공 데이터 자동 채움) | 운영 중 |
-| GitHub Actions 배포(운영 브랜치 push → scp → ssh → PM2) | 운영 중 |
-| 배포 헬스체크 | **실패해도 job이 성공으로 끝남** → 개선안 [examples/deploy](examples/deploy) (운영 미적용) |
-| DB 백업 | 외부 저장소로 백업 운영 — 주기·저장 위치·복구 절차는 비공개(이 저장소에서 검증하지 않음) |
+| GitHub Actions 배포(운영 브랜치 push → 사전 점검 → 코드 백업 → 변경 파일 반영 → PM2 restart → 검증) | 운영 중 |
+| 배포 검증 | 2026-11-27부터 사전 점검이나 배포 후 검증이 실패하면 job도 실패. 2026-12에 사전 점검이 배포를 2회 중단. 서버 내부 검증 실패 시 코드 자동 롤백을 구성했으나 **실제 발동 기록은 없음** |
+| DB 백업 | 매일 자동 실행. 2026-12-10~22에 13회 연속 성공 기록 확인. 서버 외부 사본과 보관 기간은 **미확인**, 저장 위치는 비공개 |
+| 재부팅 후 앱 자동 기동 | PM2 systemd 유닛 등록(enabled). **실제 재부팅으로는 검증하지 않음** |
+| 시스템 저널 관리 | 상한 500MiB·최대 30일 설정. 2026-12-17 정리 후 약 3.9GiB → 136MiB, 2026-12-22 사용량 102.5MiB |
 | 모니터링 | health/PM2/로그 키워드 → 메신저 알림 스크립트(중복 알림 억제 상태 파일) |
 | 개인정보 보존기간 파기 | 1년 보존 대상 테이블 dry-run/실행 스크립트 + 테스트 |
 | Nginx 로그 분석 보고서 | 과거 운영 서버에서 Python·Cron으로 실행해 보고서 생성 확인(코드·보고서 비공개) |
@@ -103,7 +106,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s examples/linux-ops/tes
 | 문서 | 볼 수 있는 내용 |
 |---|---|
 | [인프라 구성 상세](docs/architecture.md) | 단일 VM 구성, 요청 흐름, 한계 |
-| [운영 및 배포 자동화 과정](docs/operations.md) | 현재 배포 흐름과 문제점, 개선안, 모니터링, 점검 모드, 개인정보 보존 |
+| [운영 및 배포 자동화 과정](docs/operations.md) | 현재 배포 흐름과 이전 방식의 문제, DB 백업, 자동 기동, 저널 관리, 모니터링, 점검 모드, 개인정보 보존 |
 | [장애 원인 분석 및 해결 사례](docs/troubleshooting.md) | 5건, 근거 수준 표시 |
 | [Linux 운영 점검 도구](docs/linux-operations.md) | 개발 배경, Bash·Python 선택, Load Average와 CPU 사용률, 종료 코드, gawk 충돌 수정, 로그 로테이션, 한계 |
 | [보안 설계](docs/security.md) | 영역별 보안 통제와 정기 점검 방식(점검 결과는 비공개) |
