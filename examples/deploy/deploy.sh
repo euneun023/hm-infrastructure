@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Release-directory deploy with health-gated switch and automatic rollback (개선안).
+# Release-directory deploy with health-gated switch and automatic rollback (별도 설계 예제, 운영 미적용).
 #
-# 현재 운영 방식(문서 참고): 파일을 앱 디렉터리에 직접 덮어쓰고 `pm2 delete && pm2 start` 후
+# 2026-11-27 이전 운영 방식(현재 방식은 docs/operations.md 참고): 파일을 앱 디렉터리에 직접 덮어쓰고 `pm2 delete && pm2 start` 후
 # 헬스체크 결과와 관계없이 성공으로 끝남 → 실패한 배포가 성공으로 보이고, 이전 버전으로 즉시 돌아갈 경로가 없음.
 #
 # 이 스크립트:
